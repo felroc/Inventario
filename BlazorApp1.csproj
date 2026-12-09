@@ -12,6 +12,7 @@
     <PackageReference Include="Blazor.Bootstrap" Version="4.1.0" />
     <PackageReference Include="BlazorExpress.ChartJS" Version="2.0.0" />
     <PackageReference Include="BlazorPagination" Version="0.2.16" />
+    <PackageReference Include="CurrieTechnologies.Razor.SweetAlert2" Version="5.6.0" />
     <PackageReference Include="Microsoft.AspNetCore.Diagnostics.EntityFrameworkCore" Version="10.0.14" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.14" />

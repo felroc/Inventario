@@ -2,12 +2,14 @@ using BlazorApp1.Data;
 using BlazorApp1.Models;
 using BlazorBootstrap;
 using BlazorPagination;
+using CurrieTechnologies.Razor.SweetAlert2;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using Microsoft.Identity.Client;
 using Microsoft.Identity.Client.NativeInterop;
 using System.Diagnostics;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory;
@@ -28,7 +30,6 @@ namespace BlazorApp1.Components.Pages
         private string btnCaption = "Button";
         private string css_button { get { return accion == "crear" ? "btn btn-success" : "btn btn-info"; } }
 
-        private Modal modalMensaje = default!;
         private string msg_text = string.Empty;
         private bool msg_success = true;
         private string msg_tittle = "Mensaje";
@@ -39,8 +40,7 @@ namespace BlazorApp1.Components.Pages
         private List<Ubicaciones> ubicaciones = new();
         private List<Empresas> empresas = new();
 
-        private Modal modalConfirmaEliminar = default!;
-        private Asignaciones empleadoAEliminar = new();
+        private Asignaciones asignacionAEliminar = new();
 
         private string textoBusqueda = string.Empty;
         private PagedResult<Asignaciones> paginador = new();
@@ -49,7 +49,7 @@ namespace BlazorApp1.Components.Pages
 
         private InputSelect<int> cboDispositivo = default!;
 
-        private string estadoSelected = string.Empty;
+        private string filtroEstado = string.Empty;
         private int divisionSelected;
         private int ubicacionSelected;
         private int empresaSelected;
@@ -81,9 +81,9 @@ namespace BlazorApp1.Components.Pages
                     .Include(a => a.Dispositivo).ThenInclude(d => d.CodEstadoNavigation)
                     .OrderBy(a => a.Empleado.Nombres);
 
-                if (!string.IsNullOrWhiteSpace(estadoSelected))
+                if (!string.IsNullOrWhiteSpace(filtroEstado))
                 {
-                    switch (estadoSelected)
+                    switch (filtroEstado)
                     {
                         case "Asignado":
                             query = query.Where(a => a.FechaDevuelve == null && a.FechaPerdida == null && a.FechaBaja == null);
@@ -98,7 +98,7 @@ namespace BlazorApp1.Components.Pages
                             query = query.Where(a => a.FechaPerdida != null);
                             break;
                         default:
-                            await AbrirModalMensaje($"Estado no reconocido: {estadoSelected}", false, "Cargar Asignaciones");
+                            await Swal.FireAsync("Cargar Asignaciones", $"Estado no reconocido: {filtroEstado}", SweetAlertIcon.Error);                            
                             break;
                     }
                 }
@@ -137,8 +137,12 @@ namespace BlazorApp1.Components.Pages
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Error al cargar asignaciones: {ex.Message}");
-                await AbrirModalMensaje($"{ex.Message}", false, "Cargar Asignaciones");
+                Console.WriteLine("============================================================================================");
+                Console.WriteLine("Error al cargar asignaciones:");
+                Console.WriteLine("--------------------------------------------------------------------------------------------");
+                Console.WriteLine(ex.Message);
+                Console.WriteLine("============================================================================================");
+                await Swal.FireAsync("Cargar Asignaciones", $"Error al cargar asignaciones: {ex.Message}", SweetAlertIcon.Error);
             }
         }
 
@@ -263,19 +267,6 @@ namespace BlazorApp1.Components.Pages
         }
 
 
-        private async Task AbrirModalMensaje(string p_mensaje, bool p_success, string p_titulo)
-        {
-            msg_text = p_mensaje;
-            msg_success = p_success;
-            msg_tittle = p_titulo;
-            await modalMensaje.ShowAsync();
-        }
-        private async Task CerrarModalMensaje()
-        {
-            await modalMensaje.HideAsync();
-        }
-
-
         private async Task AbrirModalCreacion()
         {
             using var context = await DbFactory.CreateDbContextAsync();
@@ -294,15 +285,15 @@ namespace BlazorApp1.Components.Pages
         {
             if (asignacion.FechaDevuelve != null && asignacion.FechaPerdida != null)
             {
-                await AbrirModalMensaje("La asignación tiene una inconsistencia.", false, "Error");
+                await Swal.FireAsync("Error", "La asignación tiene una inconsistencia.", SweetAlertIcon.Error);                
             }
             else if (asignacion.FechaDevuelve != null)
             {
-                await AbrirModalMensaje("El dispositivo se devolvió no es posible actualizar", false, "Error");
+                await Swal.FireAsync("Cargar Asignaciones", "El dispositivo se devolvió no es posible actualizar", SweetAlertIcon.Error);
             }
             else if (asignacion.FechaPerdida != null)
             {
-                await AbrirModalMensaje("El dispositivo se reportó como perdido no es posible actualizar", false, "Error");
+                await Swal.FireAsync("Cargar Asignaciones", "El dispositivo se reportó como perdido no es posible actualizar", SweetAlertIcon.Error);
             }
             else
             {
@@ -318,15 +309,15 @@ namespace BlazorApp1.Components.Pages
         {
             if (asignacion.FechaBaja != null)
             {
-                await AbrirModalMensaje("El dispositivo ya ha sido dado de baja.", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ya ha sido dado de baja.", SweetAlertIcon.Error);
             }
             else if (asignacion.FechaDevuelve != null)
             {
-                await AbrirModalMensaje("El dispositivo ha sido devuelto no es posible darlo de baja", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ha sido devuelto no es posible darlo de baja", SweetAlertIcon.Error);
             }            
             else if (asignacion.FechaPerdida != null)
             {
-                await AbrirModalMensaje("El dispositivo ha sido reportado como perdido no es posible darlo de baja", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ha sido reportado como perdido no es posible darlo de baja", SweetAlertIcon.Error);
             }
             else
             {
@@ -342,11 +333,11 @@ namespace BlazorApp1.Components.Pages
         {
             if (asignacion.FechaDevuelve != null)
             {
-                await AbrirModalMensaje("El dispositivo ya ha sido devuelto.", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ya ha sido devuelto.", SweetAlertIcon.Error);
             }
             else if (asignacion.FechaPerdida != null)
             {
-                await AbrirModalMensaje("El dispositivo ha sido reportado como perdido no es posible devolverlo", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ha sido reportado como perdido no es posible devolverlo", SweetAlertIcon.Error);
             }
             else
             {
@@ -362,11 +353,11 @@ namespace BlazorApp1.Components.Pages
         {
             if (asignacion.FechaDevuelve != null)
             {
-                await AbrirModalMensaje("El dispositivo ha sido devuelto no es posible reportarlo como perdido.", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ha sido devuelto no es posible reportarlo como perdido.", SweetAlertIcon.Error);
             }
             else if (asignacion.FechaPerdida != null)
             {
-                await AbrirModalMensaje("El dispositivo ya ha sido reportado como perdido.", false, "Error");
+                await Swal.FireAsync("Error", "El dispositivo ya ha sido reportado como perdido.", SweetAlertIcon.Error );
             }
             else
             {
@@ -613,7 +604,7 @@ namespace BlazorApp1.Components.Pages
 
                     errorMessage = null;
 
-                    await AbrirModalMensaje(msg_success, true, "Asignación");
+                    await Swal.FireAsync("Éxito", msg_success, SweetAlertIcon.Success);
                 }
                 catch (DbUpdateException ex) when (EsErrorClaveDuplicada(ex))
                 {
@@ -663,33 +654,46 @@ namespace BlazorApp1.Components.Pages
         }
 
 
-        private async Task AbrirModalConfirmarEliminacion(Asignaciones asignacion)
+        private async Task ConfirmarEliminacion(Asignaciones asignacionSeleccionada)
         {
-            empleadoAEliminar = asignacion;
-            await modalConfirmaEliminar.ShowAsync();
-        }
-        private async Task ConfirmarEliminacion()
-        {
-            try
+            SweetAlertResult result = await Swal.FireAsync(new SweetAlertOptions
             {
-                using var context = await DbFactory.CreateDbContextAsync();
-                context.Asignaciones.Remove(empleadoAEliminar);
-                await context.SaveChangesAsync();
-                await CargarAsignaciones(context);
-                await AbrirModalMensaje("Se eliminó la asignación correctamente.", true, "Eliminar");
-                await modalConfirmaEliminar.HideAsync();
-            }
-            catch (Exception ex)
-            {
-                errorMessage = ex.Message;
+                Title = $"¿Eliminar la asignación?",
+                Text = $"{asignacionSeleccionada.Empleado.Nombres} {asignacionSeleccionada.Empleado.Apellidos} <br/>" +
+                $"Dispositivo: {asignacionSeleccionada.Dispositivo.Dispositivo}",
+                Icon = SweetAlertIcon.Warning,
+                ShowCancelButton = true,
+                ConfirmButtonText = "Sí, eliminar",
+                CancelButtonText = "Cancelar"
+            });
 
-                Debug.WriteLine($"Error al eliminar la asignación: {ex.Message}");
+            if (result.IsConfirmed)
+            {
+                try
+                {
+                    using var context = await DbFactory.CreateDbContextAsync();
+
+                    context.Asignaciones.Remove(asignacionSeleccionada);
+                    int rowsAffected = await context.SaveChangesAsync();
+
+                    if (rowsAffected > 0)
+                    {
+                        asignaciones?.Remove(asignacionSeleccionada);
+                        StateHasChanged();
+                    }
+
+                    await Swal.FireAsync("Eliminado", $"La asignación fue eliminada.", SweetAlertIcon.Success);
+
+                }
+                catch (Exception ex)
+                {
+                    await Swal.FireAsync("Error", $"Error al eliminar la asignación: {ex.Message}", SweetAlertIcon.Error);
+                    return;
+                }
             }
         }
-        private async Task CancelarEliminacion()
-        {
-            await modalConfirmaEliminar.HideAsync();
-        }
+       
+
 
     }
 }

@@ -2,11 +2,14 @@ using BlazorApp1.Components;
 using BlazorApp1.Components.Account;
 using BlazorApp1.Data;
 using BlazorApp1.Models;
+using CurrieTechnologies.Razor.SweetAlert2;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddSweetAlert2();
 
 // Añade los servicios de Blazor Bootstrap
 builder.Services.AddBlazorBootstrap();
