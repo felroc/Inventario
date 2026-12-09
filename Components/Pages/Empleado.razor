@@ -1,0 +1,430 @@
+﻿@page "/empleados"
+
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@attribute [StreamRendering]
+
+@using System.Diagnostics
+@using BlazorApp1.Data
+@using BlazorApp1.Models
+@using BlazorBootstrap
+@using Microsoft.Data.SqlClient
+@using Microsoft.EntityFrameworkCore
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<PageTitle>Home</PageTitle>
+
+<NavLink href="/" class="btn btn-secondary">
+    <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" class="me-1" viewBox="0 0 16 16">
+        <path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8" />
+    </svg>
+    Regresar
+</NavLink>
+
+
+<button class="btn btn-success" @onclick="AbrirModalCreacion">Nuevo empleado</button>
+
+<hr class="text-muted" />
+
+<!-- Barra de Búsqueda -->
+<div class="row my-3 align-items-center">
+
+    <div class="col-md-4">
+        <div class="input-group">
+            <input type="search"
+                   class="form-control"
+                   placeholder="Buscar por nombre..."
+                   @bind="textoBusqueda"
+                   @bind:event="oninput"
+                   @onkeyup="ManejarKeyUp" autocomplete="off" />
+
+            <button class="btn btn-primary" type="button" @onclick="() => BuscarEmpleados()">
+                Buscar
+            </button>
+
+            <button class="btn btn-outline-secondary" type="button" @onclick="LimpiarBusqueda">
+                Limpiar
+            </button>
+        </div>
+    </div>
+
+    
+    <div class="col-auto">
+        <span class="col-form-label">Division:</span>
+    </div>
+    <div class="col-auto">
+        <InputSelect @bind-Value="@divisionSelected" @bind-Value:after="FiltrarEmpleados" TValue="int" class="form-select">
+            <option value="0">Todos</option>
+            @foreach (var item in divisiones)
+            {
+                <option value="@item.DivisionId">@item.Division</option>
+            }
+        </InputSelect>
+    
+    </div>
+
+    <div class="col-auto">
+        <span class="col-form-label">Ubicación:</span>
+    </div>
+    <div class="col-auto">
+        <InputSelect @bind-Value="@ubicacionSelected" @bind-Value:after="FiltrarEmpleados" TValue="int" class="form-select">
+            <option value="0">Todos</option>
+            @foreach (var item in ubicaciones)
+            {
+                <option value="@item.UbicacionId">@item.Ubicacion</option>
+            }
+        </InputSelect>
+    </div>
+
+    <div class="col-auto">
+        <span class="col-form-label">Empresa:</span>
+    </div>
+    <div class="col-auto">
+        <InputSelect @bind-Value="@empresaSelected" @bind-Value:after="FiltrarEmpleados" TValue="int" class="form-select">
+            <option value="0">Todos</option>
+            @foreach (var item in empresas)
+            {
+                <option value="@item.EmpresaId">@item.Empresa</option>
+            }
+        </InputSelect>
+    </div>
+
+</div>
+
+
+@if (empleados == null)
+{
+    <div class="d-flex align-items-center gap-3 my-4">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+        <strong>Cargando...</strong>
+    </div>
+}
+else if (!empleados.Any())
+{
+    <p>No se encontraron empleados.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Acciones</th>
+                <th>Estado</th>
+                <th>Asignado</th>
+                <th>Apellido</th>
+                <th>Nombre</th>
+                <th>Teléfono</th>
+                <th>Correo</th>
+                <th>Empresa</th>
+                <th>Ubicación</th>
+                <th>División</th>
+                <th>UsuarioPWST</th>
+                <th>Contraseña</th>
+                <th>Conteo Perdidas</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var empleado in empleados)
+            {
+                <tr>
+                    <td>
+                        <button class="btn btn-sm btn-info"
+                                title="Editar"
+                                aria-label="Editar"
+                                @onclick="() => AbrirModalEditar(empleado)">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325" />
+                            </svg>
+                        </button>
+
+                        <button class="btn btn-sm btn-danger"
+                                @onclick="() => AbrirModalConfirmarEliminacion(empleado)">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z" />
+                            </svg>
+                        </button>
+                    </td>
+                    <td>@( empleado.Activo ? "Activo":"Inactivo" )</td>
+                    <td>
+                         @if (empleado.Asignaciones.Any(a => a.FechaDevuelve == null && a.FechaBaja == null && a.FechaPerdida == null))
+                        {
+                            <span>Si</span>
+                        }
+                        else
+                        {
+                            <span>No</span>
+                        }</td>
+                    <td>@empleado.Apellidos</td>
+                    <td>@empleado.Nombres</td>
+                    <td>@empleado.Telefono</td>
+                    <td>@empleado.Correo</td>
+                    <td>@empleado.Empresa.Empresa</td>
+                    <td>@empleado.Ubicacion.Ubicacion</td>
+                    <td>@empleado.Division.Division</td>
+                    <td>@empleado.UsuarioPWST</td>
+                    <td>@empleado.ClaveConfig</td>
+                    <td class="text-center">@empleado.ConteoPerdidas</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <!-- Botonera del Paginador -->
+    <nav aria-label="Navegación de páginas">
+        <ul class="pagination justify-content-center">
+
+            <!-- 1. BOTÓN IR A LA PRIMERA PÁGINA -->
+            <li class="page-item @(paginador.CurrentPage > 1 ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(1)" disabled="@(paginador.CurrentPage == 1)">
+                    « Primero
+                </button>
+            </li>
+
+            <!-- Botón Anterior -->
+            <li class="page-item @(paginador.CurrentPage > 1 ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(paginador.CurrentPage - 1)" disabled="@(!(paginador.CurrentPage > 1))">
+                    Anterior
+                </button>
+            </li>
+
+            <!-- Indicador Central -->
+            <li class="page-item disabled">
+                <span class="page-link text-dark">
+                    Página <strong>@paginador.CurrentPage</strong> de @paginador.PageCount <span>(Total de registros @paginador.Results?.Count())</span>
+                </span>
+            </li>
+
+            <!-- Botón Siguiente -->
+            <li class="page-item @(paginador.CurrentPage < paginador.PageCount ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(paginador.CurrentPage + 1)" disabled="@(!(paginador.CurrentPage < paginador.PageCount))">
+                    Siguiente
+                </button>
+            </li>
+
+            <!-- 4. BOTÓN IR A LA ÚLTIMA PÁGINA -->
+            <li class="page-item @(paginador.CurrentPage < paginador.PageCount ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(paginador.PageCount)" disabled="@(paginador.CurrentPage == paginador.PageCount)">
+                    Último »
+                </button>
+            </li>
+        </ul>
+    </nav>
+}
+
+@* Modal para mostrar mensaje *@
+<Modal @ref="modalMensaje" Title=@msg_tittle>
+    <BodyTemplate>
+        @if (msg_text is not null)
+        {
+            <p>
+
+                @if (msg_success)
+                {
+                    <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" class="text-success" viewBox="0 0 16 16">
+                        <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z" />
+                    </svg>
+                }
+                else
+                {
+                    @*<svg xmlns="http://w3.org" width="56" height="56" fill="#ffc107" viewBox="0 0 16 16">
+                        <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z" />
+                    </svg>*@
+                    <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" class="text-danger" viewBox="0 0 16 16">
+                        <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M5.354 4.646a.5.5 0 1 0-.708.708L7.293 8l-2.647 2.646a.5.5 0 0 0 .708.708L8 8.707l2.646 2.647a.5.5 0 0 0 .708-.708L8.707 8l2.647-2.646a.5.5 0 0 0-.708-.708L8 7.293z" />
+                    </svg>
+                }
+
+                @if (msg_success)
+                {
+                    <span class="ms-2">@((MarkupString)msg_text)</span>
+                }
+                else
+                {
+                    <span class="ms-2" style="white-space: pre-line;color:red;">@((MarkupString)msg_text)</span>
+                }
+            </p>
+        }
+    </BodyTemplate>
+    <FooterTemplate>
+        <Button Color="ButtonColor.Secondary" @onclick="CerrarModalMensaje">
+            Cerrar
+        </Button>
+    </FooterTemplate>
+</Modal>
+
+@* Modal para creación y actualización de dispositivos *@
+<Modal @ref="modalEmpleado" Title=@titulo HeaderCssClass=@classDispositivo ShowCloseButton="true" IsVerticallyCentered="true" UseStaticBackdrop="true" CloseOnEscape="false" Size="ModalSize.Large">
+    <BodyTemplate>
+
+        <EditForm Model="ModelEmpleado" OnValidSubmit="GuardarEmpleado">
+            <DataAnnotationsValidator />
+
+            @if (errorMessage?.Length > 0)
+            {
+                <p style="white-space: pre-line;color:red;">@((MarkupString)errorMessage)</p>
+            }
+
+            <div>
+                <div class="row mb-3">
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Nombres</div>
+                        <InputText class="form-control fw-medium" @bind-Value="ModelEmpleado.Nombres" />
+                        <ValidationMessage For="() => ModelEmpleado.Nombres" class="text-danger" />
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Apellidos</div>
+                        <InputText class="form-control fw-medium" @bind-Value="ModelEmpleado.Apellidos" />
+                        <ValidationMessage For="() => ModelEmpleado.Apellidos" class="text-danger" />
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Teléfono personal</div>
+                        <InputText class="form-control fw-medium" @bind-Value="ModelEmpleado.Telefono" />
+                        <ValidationMessage For="() => ModelEmpleado.Telefono" class="text-danger" />
+                    </div>
+
+                </div>
+
+
+                <div class="row mb-3">
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Empresa</div>
+
+                        <InputSelect @bind-Value="@ModelEmpleado.EmpresaId" class="form-select">
+
+                            @foreach (var item in empresas)
+                            {
+                                <option value="@item.EmpresaId">@item.Empresa</option>
+                            }
+
+                        </InputSelect>
+                        <ValidationMessage For="() => ModelEmpleado.EmpresaId" class="text-danger" />
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Ubicación</div>
+
+                        <InputSelect @bind-Value="@ModelEmpleado.UbicacionId" class="form-select">
+
+                            @foreach (var item in ubicaciones)
+                            {
+                                <option value="@item.UbicacionId">@item.Ubicacion</option>
+                            }
+
+                        </InputSelect>
+                        <ValidationMessage For="() => ModelEmpleado.UbicacionId" class="text-danger" />
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">División</div>
+
+                        <InputSelect @bind-Value="@ModelEmpleado.DivisionId" class="form-select">
+
+                            @foreach (var item in divisiones)
+                            {
+                                <option value="@item.DivisionId">@item.Division</option>
+                            }
+
+                        </InputSelect>
+                        <ValidationMessage For="() => ModelEmpleado.DivisionId" class="text-danger" />
+                    </div>
+
+                </div>
+
+
+                <div class="row mb-3">
+
+                    <div class="col-8">
+                        <div class="form-label text-secondary small">Correo electrónico</div>
+                        <InputText class="form-control fw-medium" @bind-Value="ModelEmpleado.Correo" />
+                        <ValidationMessage For="() => ModelEmpleado.Correo" class="text-danger" />
+                    </div>
+
+                    @if (accion == "editar")
+                    {
+
+                        <div class="col-3">
+                            <div class="form-label text-secondary small">Estado</div>
+                            <div class="d-inline-flex align-items-center gap-2">
+                                @if (@ModelEmpleado.Activo)
+                                {
+                                    <span class="xbadge xbg-success">Activo</span>
+                                }
+                                else
+                                {
+                                    <span class="xbadge xbg-secondary">Inactivo</span>
+                                }
+                                @* OnText="Activo" OffText="Inactivo" OnColor="Color.Success" OffColor="Color.Danger"*@
+                                <Switch @bind-Value="@ModelEmpleado.Activo" ShowInnerText="true" class="switch-xl" Width="115"></Switch>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+
+                <div class="row mb-3">
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Usuario PWST</div>
+                        <InputText class="form-control  fw-medium" @bind-Value="ModelEmpleado.UsuarioPWST" />
+                        <ValidationMessage For="() => ModelEmpleado.UsuarioPWST" class="text-danger" />
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Clave Config</div>
+                        <InputText class="form-control fw-medium" @bind-Value="ModelEmpleado.ClaveConfig" />
+                        <ValidationMessage For="() => ModelEmpleado.ClaveConfig" class="text-danger" />
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Conteo perdidas</div>
+                        <InputNumber @bind-Value="ModelEmpleado.ConteoPerdidas" class="form-control fw-medium" />
+                        <ValidationMessage For="() => ModelEmpleado.ConteoPerdidas" class="text-danger" />
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <hr class="text-muted" style="margin-right:-15px;margin-left:-15px;margin-top:25px;margin-bottom:25px;" />
+
+            <div class="text-end mt-3 mb-2">
+                <button class=@css_button type="submit">@btnCaption</button>
+                <button class="btn btn-secondary" @onclick="CerrarModalEmpleado">Cerrar</button>
+            </div>
+        </EditForm>
+
+    </BodyTemplate>
+</Modal>
+
+
+@* Modal de confirmación de eliminación *@
+<Modal @ref="modalConfirmaEliminar" Title="Confirmar eliminación" HeaderCssClass="bg-danger text-white">
+    <BodyTemplate>
+        @if (empleadoAEliminar is not null)
+        {
+            <p>
+                ¿Está seguro de que desea eliminar el empleado?
+                <div style="margin-left:25px;"><strong>@empleadoAEliminar.Apellidos @empleadoAEliminar.Nombres</strong></div>
+                <div style="margin-left:25px;">Correo: <strong> @empleadoAEliminar.Correo </strong></div>
+            </p>
+            <p class="text-muted small mb-0">Esta acción no se puede deshacer.</p>
+        }
+    </BodyTemplate>
+    <FooterTemplate>
+        <Button Color="ButtonColor.Secondary" @onclick="CancelarEliminacion">
+            Cancelar
+        </Button>
+        <Button Color="ButtonColor.Danger" @onclick="ConfirmarEliminacion">
+            Eliminar
+        </Button>
+    </FooterTemplate>
+</Modal>
+

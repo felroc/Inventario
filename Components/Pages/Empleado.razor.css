@@ -1,0 +1,14 @@
+/* CSS for Colaboradores component */
+
+::deep .switch-xl {
+	transform: scale(1.5);
+	transform-origin: left center;
+	font-size: 1.2rem;
+
+}
+
+.switch-xl {
+	transform: scale(1.5);
+	transform-origin: left center;
+
+}

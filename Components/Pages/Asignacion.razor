@@ -1,0 +1,536 @@
+﻿@page "/asignaciones"
+
+@attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+@attribute [StreamRendering]
+
+@using System.Diagnostics
+@using BlazorApp1.Data
+@using BlazorApp1.Models
+@using BlazorBootstrap
+@using Microsoft.Data.SqlClient
+@using Microsoft.EntityFrameworkCore
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<PageTitle>Asignaciones</PageTitle>
+
+<NavLink href="/" class="btn btn-secondary">
+    <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" class="me-1" viewBox="0 0 16 16">
+        <path fill-rule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8" />
+    </svg>
+    Regresar
+</NavLink>
+
+<button class="btn btn-primary" @onclick="AbrirModalCreacion">
+    <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+        <path d="M1 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1zm5-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6" />
+        <path fill-rule="evenodd" d="M13.5 5a.5.5 0 0 1 .5.5V7h1.5a.5.5 0 0 1 0 1H14v1.5a.5.5 0 0 1-1 0V8h-1.5a.5.5 0 0 1 0-1H13V5.5a.5.5 0 0 1 .5-.5" />
+    </svg>
+    Asignación
+</button>
+
+<hr class="text-muted" />
+
+<!-- Barra de Búsqueda -->
+<div class="row my-3 align-items-center">
+
+    <div class="col-md-4">
+        <div class="input-group">
+            <input type="search"
+                   class="form-control"
+                   placeholder="Buscar por nombre, cargador, número, IMEI, SIM..."
+                   @bind="textoBusqueda"
+                   @bind:event="oninput"
+                   @onkeyup="ManejarKeyUp" autocomplete="off" />
+
+            <button class="btn btn-primary" type="button" @onclick="() => BuscarDispositivos()">
+                <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0" />
+                </svg>
+                Buscar
+            </button>
+            @* 
+            <button class="btn btn-outline-secondary" type="button" @onclick="LimpiarBusqueda">
+                <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                    <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+                    <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708" />
+                </svg>
+
+                Limpiar
+            </button> *@
+        </div>
+    </div>
+
+
+    <div class="col-auto">
+        <span class="col-form-label">Estado:</span>
+    </div>
+    <div class="col-auto">
+        <InputSelect @bind-Value="@estadoSelected" @bind-Value:after="cboEstados" class="form-select">
+            <option value="">Todos</option>
+            <option value="Asignado">Asignado</option>
+            <option value="Baja">De baja</option>
+            <option value="Devuelto">Devuelto</option>
+            <option value="Perdido">Perdido</option>
+            @* @foreach (var item in estados)
+            {
+                <option value="@item.CodEstado">@item.Estado</option>
+            } *@
+        </InputSelect>
+    </div>
+
+    <div class="col-auto">
+        <span class="col-form-label">División:</span>
+    </div>
+    <div class="col-auto">
+        <InputSelect @bind-Value="@divisionSelected" @bind-Value:after="cboDivision" class="form-select">
+            <option value="0">Todos</option>
+            @foreach (var item in divisiones)
+            {
+                <option value="@item.DivisionId">@item.Division</option>
+            }
+        </InputSelect>
+    </div>
+
+    <div class="col-auto">
+        <span class="col-form-label">Ubicación:</span>
+    </div>
+    <div class="col-auto">
+        <InputSelect @bind-Value="@ubicacionSelected" @bind-Value:after="cboUbicacion" class="form-select">
+            <option value="0">Todos</option>
+            @foreach (var item in ubicaciones)
+            {
+                <option value="@item.UbicacionId">@item.Ubicacion</option>
+            }
+        </InputSelect>
+    </div>
+
+    <div>
+        <div class="col-auto">
+            <span class="col-form-label">Empresa:</span>
+        </div>
+        <div class="col-auto">
+            <InputSelect @bind-Value="@empresaSelected" @bind-Value:after="cboEmpresa" class="form-select">
+                <option value="0">Todos</option>
+                @foreach (var item in empresas)
+                {
+                    <option value="@item.EmpresaId">@item.Empresa</option>
+                }
+            </InputSelect>
+        </div>
+    </div>
+
+</div>
+
+@if (asignaciones == null)
+{
+    <div class="d-flex align-items-center gap-3 my-4">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Cargando...</span>
+        </div>
+        <strong>Cargando...</strong>
+    </div>
+}
+else if (!asignaciones.Any())
+{
+    <p>No se encontraron registros.</p>
+}
+else
+{
+    <table class="table table-striped table-hover">
+        <thead>
+            <tr>
+                <th>Acciones</th>
+                <th>Estado</th>
+                <th>Apellido</th>
+                <th>Nombre</th>
+                <th>Dispositivo</th>
+                <th>Serie cargador</th>
+                <th>Número</th>
+                <th>Serie</th>
+                <th>IMEI_1</th>
+                <th>IMEI_2</th>
+                <th>SIM</th>
+                <th>Fecha entrega</th>
+                <th>Fecha devuelve</th>
+                <th>Fecha baja</th>
+                <th>Fecha perdido</th>
+                <th>Fecha asignación</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in asignaciones)
+            {
+                <tr>
+                    <td>
+                        <button class="btn btn-sm btn-primary" @onclick="() => AbrirModalEditar(item)" title="Editar" aria-label="Editar">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325" />
+                            </svg>
+                        </button>
+
+                        @* 
+                        <button class="btn btn-sm btn-danger" @onclick="() => AbrirModalConfirmarEliminacion(item)">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z" />
+                            </svg>
+                        </button> *@
+                        
+                        <button class="btn btn-sm btn-success" @onclick="() => AbrirModalDevolver(item)" title="Devolución">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M9.302 1.256a1.5 1.5 0 0 0-2.604 0l-1.704 2.98a.5.5 0 0 0 .869.497l1.703-2.981a.5.5 0 0 1 .868 0l2.54 4.444-1.256-.337a.5.5 0 1 0-.26.966l2.415.647a.5.5 0 0 0 .613-.353l.647-2.415a.5.5 0 1 0-.966-.259l-.333 1.242zM2.973 7.773l-1.255.337a.5.5 0 1 1-.26-.966l2.416-.647a.5.5 0 0 1 .612.353l.647 2.415a.5.5 0 0 1-.966.259l-.333-1.242-2.545 4.454a.5.5 0 0 0 .434.748H5a.5.5 0 0 1 0 1H1.723A1.5 1.5 0 0 1 .421 12.24zm10.89 1.463a.5.5 0 1 0-.868.496l1.716 3.004a.5.5 0 0 1-.434.748h-5.57l.647-.646a.5.5 0 1 0-.708-.707l-1.5 1.5a.5.5 0 0 0 0 .707l1.5 1.5a.5.5 0 1 0 .708-.707l-.647-.647h5.57a1.5 1.5 0 0 0 1.302-2.244z" />
+                            </svg>
+
+                        </button>
+
+                        <button class="btn btn-sm btn-danger" @onclick="() => AbrirModalBaja(item)" title="Dar de baja">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M4.54.146A.5.5 0 0 1 4.893 0h6.214a.5.5 0 0 1 .353.146l4.394 4.394a.5.5 0 0 1 .146.353v6.214a.5.5 0 0 1-.146.353l-4.394 4.394a.5.5 0 0 1-.353.146H4.893a.5.5 0 0 1-.353-.146L.146 11.46A.5.5 0 0 1 0 11.107V4.893a.5.5 0 0 1 .146-.353zM5.1 1 1 5.1v5.8L5.1 15h5.8l4.1-4.1V5.1L10.9 1z" />
+                                <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708" />
+                            </svg>
+                        </button>
+
+                        <button class="btn btn-sm btn-danger" @onclick="() => AbrirModalReportePerdida(item)" title="Reporte de pérdida">
+                            <svg xmlns="http://w3.org" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.15.15 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.2.2 0 0 1-.054.06.1.1 0 0 1-.066.017H1.146a.1.1 0 0 1-.066-.017.2.2 0 0 1-.054-.06.18.18 0 0 1 .002-.183L7.884 2.073a.15.15 0 0 1 .054-.057m1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767z" />
+                                <path d="M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0M7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0z" />
+                            </svg>
+                        </button>
+
+                    </td>
+                  
+                    <td>
+                        @if (item?.FechaDevuelve != null)
+                        {
+                            <span>Devuelto</span>
+                        }
+                        else if (item?.FechaPerdida != null)
+                        {
+                            <span>Perdido</span>
+                        }
+                        else
+                        {
+                            <span>@item?.Dispositivo.CodEstadoNavigation.Estado</span>
+                        }
+                    </td>
+
+                    <td>@item?.Empleado.Apellidos</td>
+                    <td>@item?.Empleado.Nombres</td>
+                    <td>@item?.Dispositivo.Dispositivo</td>
+                    <td>@item?.SerieCargador</td>
+                    <td>@item?.Dispositivo.Numero</td>
+                    <td>@item?.Dispositivo.Serie</td>
+                    <td>@item?.Dispositivo.IMEI_1</td>
+                    <td>@item?.Dispositivo.IMEI_2</td>
+                    <td>@item?.Dispositivo.SIM</td>
+                    <td>@item?.FechaEntrega.ToShortDateString()</td>
+                    <td>@item?.FechaDevuelve?.ToShortDateString()</td>
+                    <td>@item?.FechaBaja?.ToShortDateString()</td>
+                    <td>@item?.FechaPerdida?.ToShortDateString()</td>
+                    <td>@item?.Created?.ToShortDateString()</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    
+    <!-- Botonera del Paginador -->
+    <nav aria-label="Navegación de páginas">
+        <ul class="pagination justify-content-center">
+
+            <!-- 1. BOTÓN IR A LA PRIMERA PÁGINA -->
+            <li class="page-item @(paginador.CurrentPage > 1 ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(1)" disabled="@(paginador.CurrentPage == 1)">
+                    « Primero
+                </button>
+            </li>
+
+            <!-- Botón Anterior -->
+            <li class="page-item @(paginador.CurrentPage > 1 ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(paginador.CurrentPage - 1)" disabled="@(!(paginador.CurrentPage > 1))">
+                    Anterior
+                </button>
+            </li>
+
+            <!-- Indicador Central -->
+            <li class="page-item disabled">
+                <span class="page-link text-dark">
+                    Página <strong>@paginador.CurrentPage</strong> de @paginador.PageCount <span>(Total de registros @paginador.Results?.Count())</span>
+                </span>
+            </li>
+
+            <!-- Botón Siguiente -->
+            <li class="page-item @(paginador.CurrentPage < paginador.PageCount ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(paginador.CurrentPage + 1)" disabled="@(!(paginador.CurrentPage < paginador.PageCount))">
+                    Siguiente
+                </button>
+            </li>
+
+            <!-- 4. BOTÓN IR A LA ÚLTIMA PÁGINA -->
+            <li class="page-item @(paginador.CurrentPage < paginador.PageCount ? "" : "disabled")">
+                <button class="page-link" @onclick="() => CambiarPagina(paginador.PageCount)" disabled="@(paginador.CurrentPage == paginador.PageCount)">
+                    Último »
+                </button>
+            </li>
+        </ul>
+    </nav>
+}
+
+
+@* Modal para mostrar mensaje *@
+<Modal @ref="modalMensaje" Title=@msg_tittle>
+    <BodyTemplate>
+        @if (msg_text is not null)
+        {
+            <div class="row">
+                <div class="col-2">
+                    @if (msg_success)
+                    {
+                        <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" class="text-success" viewBox="0 0 16 16">
+                            <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0m-3.97-3.03a.75.75 0 0 0-1.08.022L7.477 9.417 5.384 7.323a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-.01-1.05z" />
+                        </svg>
+                    }
+                    else
+                    {
+                        @*<svg xmlns="http://w3.org" width="56" height="56" fill="#ffc107" viewBox="0 0 16 16">
+                            <path d="M8.982 1.566a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767L8.982 1.566zM8 5c.535 0 .954.462.9.995l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 5.995A.905.905 0 0 1 8 5zm.002 6a1 1 0 1 1 0 2 1 1 0 0 1 0-2z" />
+                        </svg> *@
+                        <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" class="text-danger" viewBox="0 0 16 16">
+                            <path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0M5.354 4.646a.5.5 0 1 0-.708.708L7.293 8l-2.647 2.646a.5.5 0 0 0 .708.708L8 8.707l2.646 2.647a.5.5 0 0 0 .708-.708L8.707 8l2.647-2.646a.5.5 0 0 0-.708-.708L8 7.293z" />
+                        </svg>
+                    }
+                </div>
+                <div class="col-10">@msg_text</div>
+            </div>
+        }
+    </BodyTemplate>
+    <FooterTemplate>
+        <Button Color="ButtonColor.Secondary" @onclick="CerrarModalMensaje">
+            Cerrar
+        </Button>
+    </FooterTemplate>
+</Modal>
+
+
+@* Modal para creación y actualización de dispositivos *@
+<Modal @ref="modelAsignacion" Title=@titulo HeaderCssClass=@cssHeaderModal ShowCloseButton="true" IsVerticallyCentered="true" UseStaticBackdrop="true" CloseOnEscape="false" Size="ModalSize.Large">
+    <BodyTemplate>
+
+        <EditForm Model="ModelAsignacion" OnValidSubmit="GuardarAsignacion">
+            <DataAnnotationsValidator />
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <p style="white-space: pre-line;color:red;">@((MarkupString)errorMessage)</p>
+            }
+
+            <div>
+
+                <div class="row mb-3">
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Empleado</div>
+                        @if (accion == "crear")
+                        {
+                            <InputSelect @bind-Value="@ModelAsignacion.EmpleadoId" class="form-select">
+                                @foreach (var item in empleados)
+                                {
+                                    <option value="@item.EmpleadoId">@item.Nombres @item.Apellidos</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => ModelAsignacion.EmpleadoId" class="text-danger" />
+                        }
+                        else
+                        {
+                            <span class="form-control">@ModelAsignacion.Empleado.Nombres @ModelAsignacion.Empleado.Apellidos</span>
+                        }
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Dispositivo</div>
+                        @if (accion == "crear")
+                        {
+                            <InputSelect @ref="cboDispositivo" @bind-Value="@ModelAsignacion.DispositivoId" class="form-select">
+                                @foreach (var item in dispositivos)
+                                {
+                                    <option value="@item.DispositivoId">@item.Dispositivo</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="() => ModelAsignacion.DispositivoId" class="text-danger" />
+                        }
+                        else
+                        {
+                            <span class="form-control">@ModelAsignacion.Dispositivo.Dispositivo</span>
+                        }
+                    </div>
+
+                    <div class="col-4">
+                        <div class="form-label text-secondary small">Serie del cargador</div>
+                        @if (accion == "crear" || accion == "editar")
+                        {
+                            @if (ModelAsignacion?.FechaDevuelve == null) // Devuelto por lo que no se permite editar la serie del cargador
+                            {
+                                <InputText class="form-control fw-medium" @bind-Value="ModelAsignacion.SerieCargador" />
+                                <ValidationMessage For="() => ModelAsignacion.SerieCargador" class="text-danger" />
+                            }
+                            else
+                            {
+                                <span class="form-control">@ModelAsignacion.SerieCargador</span>
+                            }
+                        }
+                        else
+                        {
+                            <span class="form-control">@ModelAsignacion.SerieCargador</span>
+                        }
+                    </div>
+                </div>
+
+                @if (accion == "crear" || accion == "editar")
+                {
+                    <div class="row mb-3">
+
+                        <div class="col-4">
+                            <div class="form-label text-secondary small">Fecha de entrega</div>
+                            @if (accion == "crear" || accion == "editar")
+                            {
+                                if (ModelAsignacion?.FechaDevuelve == null) // Devuelto por lo que no se permite editar la serie del cargador
+                                {
+                                    <InputDate class="form-control fw-medium" @bind-Value="ModelAsignacion.FechaEntrega" />
+                                    <ValidationMessage For="() => ModelAsignacion.FechaEntrega" class="text-danger" />
+                                }
+                                else
+                                {
+                                    <span class="form-control">@ModelAsignacion.FechaEntrega.ToShortDateString()</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="form-control">@ModelAsignacion.FechaEntrega.ToShortDateString()</span>
+                            }
+                        </div>
+
+                        <div class="col-8">
+                            <div class="form-label text-secondary small">Estado de entrega</div>
+                            @if (accion == "crear" || accion == "editar")
+                            {
+                                @if (ModelAsignacion?.FechaDevuelve == null) // Devuelto por lo que no se permite editar la serie del cargador
+                                {
+                                    <InputText maxlength="64" class="form-control fw-medium" @bind-Value="ModelAsignacion.EstadoEntrega" />
+                                    <ValidationMessage For="() => ModelAsignacion.EstadoEntrega" class="text-danger" />
+                                }
+                                else
+                                {
+                                    <span class="form-control">&nbsp;@ModelAsignacion.EstadoEntrega</span>
+                                }
+                            }
+                            else
+                            {
+                                <span class="form-control">&nbsp;@ModelAsignacion.EstadoEntrega</span>
+                            }
+
+                        </div>
+                    </div>
+                }
+
+                @if (accion == "devolver")
+                {
+                    <div class="row mb-3">
+
+                        <div class="col-4">
+                            <div class="form-label text-secondary small">Fecha de devolución</div>
+                            <InputDate class="form-control fw-medium" @bind-Value="ModelAsignacion.FechaDevuelve" />
+                            <ValidationMessage For="() => ModelAsignacion.FechaDevuelve" class="text-danger" />
+                        </div>
+
+                        <div class="col-8">
+                            <div class="form-label text-secondary small">Estado de devolución</div>
+                            <InputText class="form-control fw-medium" @bind-Value="ModelAsignacion.EstadoDevuelve" />
+                            <ValidationMessage For="() => ModelAsignacion.EstadoDevuelve" class="text-danger" />
+                        </div>
+
+                    </div>
+                }
+
+                
+                @if (accion == "baja")
+                {
+                    <div class="row mb-3">
+
+                        <div class="col-4">
+                            <div class="form-label text-secondary small">Fecha de baja</div>
+                            <InputDate class="form-control fw-medium" @bind-Value="ModelAsignacion.FechaBaja" />
+                            <ValidationMessage For="() => ModelAsignacion.FechaBaja" class="text-danger" />
+                        </div>
+
+                        <div class="col-8">
+                            <div class="form-label text-secondary small">Comentarios</div>
+                            <InputText class="form-control fw-medium" @bind-Value="ModelAsignacion.Comentarios" />
+                            <ValidationMessage For="() => ModelAsignacion.Comentarios" class="text-danger" />
+                        </div>
+
+                    </div>
+                }
+
+
+                @if (accion == "reportar")
+                {
+                    <div class="row mb-3">
+
+                        <div class="col-4">
+                            <div class="form-label text-secondary small">Fecha de pérdida</div>
+                            <InputDate class="form-control fw-medium" @bind-Value="ModelAsignacion.FechaPerdida" />
+                            <ValidationMessage For="() => ModelAsignacion.FechaPerdida" class="text-danger" />
+                        </div>
+
+                        <div class="col-8">
+                            <div class="form-label text-secondary small">Comentarios</div>
+                            <InputText class="form-control fw-medium" @bind-Value="ModelAsignacion.Comentarios" />
+                            <ValidationMessage For="() => ModelAsignacion.Comentarios" class="text-danger" />
+                        </div>
+
+                    </div>
+                }
+
+            </div>
+
+
+            <hr class="text-muted" style="margin-right:-15px;margin-left:-15px;margin-top:25px;margin-bottom:25px;" />
+
+            <div class="text-end mt-3 mb-2">
+                <button class=@css_button type="submit">@btnCaption</button>
+                <button class="btn btn-secondary" @onclick="CerrarModalAsignacion">Cerrar</button>
+            </div>
+        </EditForm>
+
+    </BodyTemplate>
+</Modal>
+
+
+@* Modal de confirmación de eliminación *@
+<Modal @ref="modalConfirmaEliminar" Title="Confirmar eliminación" HeaderCssClass="bg-danger text-white">
+    <BodyTemplate>
+        @if (empleadoAEliminar is not null)
+        {
+            <p>
+                ¿Está seguro de que desea eliminar la asignación?
+                <div style="margin-left:25px;"><strong>@empleadoAEliminar.Empleado.Nombres @empleadoAEliminar.Empleado.Apellidos</strong></div>
+                <div style="margin-left:25px;">Dispositivo: <strong> @empleadoAEliminar.Dispositivo.Dispositivo</strong></div>
+            </p>
+            <p class="text-muted small mb-0 alert-danger">Esta acción no se puede deshacer.</p>
+        }
+    </BodyTemplate>
+    <FooterTemplate>
+        <Button Color="ButtonColor.Secondary" @onclick="CancelarEliminacion">
+            Cancelar
+        </Button>
+        <Button Color="ButtonColor.Danger" @onclick="ConfirmarEliminacion">
+            Eliminar
+        </Button>
+    </FooterTemplate>
+</Modal>
+
+@code {
+
+
+}

@@ -1,0 +1,252 @@
+﻿@page "/"
+@using BlazorApp1.Models
+@using BlazorExpress.ChartJS
+@using Microsoft.EntityFrameworkCore
+@using BlazorBootstrap
+@inject IDbContextFactory<ApplicationDbContext> DbFactory
+@inject NavigationManager Nav
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<style>
+    .card-kpi {
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .card-kpi:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 .5rem 1rem rgba(0, 0, 0, .12) !important;
+    }
+
+    .card-kpi {
+        background-color: aliceblue;
+        /* Borde gris medio en lugar de muy claro */
+        border: 1.5px solid #cbd5e1;
+        border-radius: 12px;
+        /* Sombra suave + anillo exterior muy fino para definir el límite */
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(15, 23, 42, 0.04);
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+        /* Efecto opcional al pasar el mouse */
+        .card-kpi:hover {
+            border-color: #94a3b8;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+</style>
+
+<div class="container-fluid py-0">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h3 class="fw-bold mb-0">Inventario de Teléfonos</h3>
+            <small class="text-muted">Resumen general del inventario de teléfonos</small>
+        </div>
+    </div>
+
+    @if (cargando)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">Cargando indicadores...</p>
+        </div>
+    }
+    else
+    {
+        <!-- SECCIÓN 1: EMPLEADOS -->
+        <h6 class="text-uppercase text-muted fw-bold mb-2">Estado de Empleados</h6>
+        <div class="row g-3 mb-4">
+            <!-- Empleados Activos -->
+            <div class="col-12 col-md-4 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi border-start border-primary border-4">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="text-muted text-uppercase small fw-semibold mb-1">Empleados Activos</p>
+                            <h2 class="fw-bold mb-0">@resumen.EmpleadosActivos</h2>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 text-primary p-3 rounded-3">
+                            <svg xmlns="http://w3.org" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M7 14s-1 0-1-1 1-4 5-4 5 3 5 4-1 1-1 1zm4-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6m-5.784 6A2.24 2.24 0 0 1 5 13c0-1.355.68-2.75 1.936-3.72A6.3 6.3 0 0 0 5 9c-4 0-5 3-5 4s1 1 1 1zM4.5 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5" />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Con Dispositivo Asignado -->
+            <div class="col-12 col-md-4 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi border-start border-success border-4">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="text-muted text-uppercase small fw-semibold mb-1">Empleados con Dispositivo Asignado</p>
+                            <h2 class="fw-bold mb-0 text-success">@resumen.EmpleadosConDispositivo</h2>
+                        </div>
+                        <div class="bg-success bg-opacity-10 text-success p-3 rounded-3">
+                            <svg xmlns="http://w3.org" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M12.5 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7m1.679-4.493-1.335 2.226a.75.75 0 0 1-1.174.144l-.774-.773a.5.5 0 0 1 .708-.708l.547.548 1.17-1.951a.5.5 0 1 1 .858.514M11 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0" />
+                                <path d="M2 13c0 1 1 1 1 1h5.256A4.5 4.5 0 0 1 8 12.5a4.5 4.5 0 0 1 1.544-3.393Q8.844 9.002 8 9c-5 0-6 3-6 4" />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pendientes de Asignar -->
+            <div class="col-12 col-md-4 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi border-start border-warning border-4">
+                    <div class="card-body d-flex align-items-center justify-content-between">
+                        <div>
+                            <p class="text-muted text-uppercase small fw-semibold mb-1">Empleados Pendientes de Asignar</p>
+                            <h2 class="fw-bold mb-0 text-warning">@resumen.EmpleadosPendientesAsignar</h2>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 text-warning p-3 rounded-3">
+                            <svg xmlns="http://w3.org" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+                                <path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0M7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0z" />
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN 2: INVENTARIO DE DISPOSITIVOS -->
+        <h6 class="text-uppercase text-muted fw-bold mb-2">Inventario de Dispositivos</h6>
+        <div class="row g-3">
+            <!-- Total Ingresados -->
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi"
+                     style="cursor: pointer;"
+                     @onclick='() => NavegarConFiltros("/dispositivos", "estado", "INGRE")'>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted small fw-semibold text-uppercase">Ingresados</span>
+                            <span class="text-primary">
+                                <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M8.186 1.113a.5.5 0 0 0-.372 0L1.846 3.5l2.404.961L10.404 2zm3.564 1.426L5.596 5 8 5.961 14.154 3.5zm3.25 1.7-6.5 2.6v7.922l6.5-2.6V4.24zM7.5 14.762V6.838L1 4.239v7.923zM7.443.184a1.5 1.5 0 0 1 1.114 0l7.129 2.852A.5.5 0 0 1 16 3.5v8.662a1 1 0 0 1-.629.928l-7.185 2.874a.5.5 0 0 1-.372 0L.63 13.09a1 1 0 0 1-.63-.928V3.5a.5.5 0 0 1 .314-.464z" />
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="fw-bold mb-0">@resumen.DispositivosIngresados</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Disponibles -->
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi"
+                     style="cursor: pointer;"
+                     @onclick='() => NavegarConFiltros("/dispositivos", "estado", "DISPO")'>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted small fw-semibold text-uppercase">Disponibles</span>
+                            <span class="text-success">
+                                <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+                                    <path d="m10.97 4.97-.02.022-3.473 4.425-2.093-2.094a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05" />
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="fw-bold text-success mb-0">@resumen.DispositivosDisponibles</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Asignados -->
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi"
+                     style="cursor: pointer;"
+                     @onclick='() => NavegarConFiltros("/dispositivos", "estado", "ASIGNA")'>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted small fw-semibold text-uppercase">Asignados</span>
+                            <span class="text-info">
+                                <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" class="me-1" viewBox="0 0 16 16">
+                                    <path fill-rule="evenodd" d="M15.854 5.146a.5.5 0 0 1 0 .708l-3 3a.5.5 0 0 1-.708 0l-1.5-1.5a.5.5 0 0 1 .708-.708L12.5 7.793l2.646-2.647a.5.5 0 0 1 .708 0" />
+                                    <path d="M1 14s-1 0-1-1 1-4 6-4 6 3 6 4-1 1-1 1zm5-6a3 3 0 1 0 0-6 3 3 0 0 0 0 6" />
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="fw-bold text-info mb-0">@resumen.DispositivosAsignados</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- De Baja -->
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi"
+                     style="cursor: pointer;"
+                     @onclick='() => NavegarConFiltros("/dispositivos", "estado", "BAJA")'>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted small fw-semibold text-uppercase">De Baja</span>
+                            <span class="text-secondary">
+                                <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                                    @* <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z" />
+                                    <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z" /> *@
+                                    <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+                                    <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708" />
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="fw-bold text-secondary mb-0">@resumen.DispositivosDeBaja</h3>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Perdidos -->
+            <div class="col-12 col-sm-6 col-xl">
+                <div class="card border-0 shadow-sm h-100 card-kpi"
+                     style="cursor: pointer;"
+                     @onclick='() => NavegarConFiltros("/dispositivos", "estado", "PERD")'>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted small fw-semibold text-uppercase">Perdidos</span>
+                            <span class="text-danger">
+                                <svg xmlns="http://w3.org" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+                                    <path d="M7.938 2.016A.13.13 0 0 1 8.002 2a.13.13 0 0 1 .063.016.15.15 0 0 1 .054.057l6.857 11.667c.036.06.035.124.002.183a.2.2 0 0 1-.054.06.1.1 0 0 1-.066.017H1.146a.1.1 0 0 1-.066-.017.2.2 0 0 1-.054-.06.18.18 0 0 1 .002-.183L7.884 2.073a.15.15 0 0 1 .054-.057m1.044-.45a1.13 1.13 0 0 0-1.96 0L.165 13.233c-.457.778.091 1.767.98 1.767h13.713c.889 0 1.438-.99.98-1.767z"/>
+                                    <path d="M7.002 12a1 1 0 1 1 2 0 1 1 0 0 1-2 0M7.1 5.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0z"/>
+                                </svg>
+                            </span>
+                        </div>
+                        <h3 class="fw-bold text-danger mb-0">@resumen.DispositivosPerdidos</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN 3: GRÁFICAS VISUALES -->
+        <div class="row g-4 mt-1">
+            <!-- Gráfica de Dona: Cobertura de Empleados -->
+            <div class="col-12 col-lg-5">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                        <h6 class="fw-bold mb-0">Cobertura de Asignación en Empleados</h6>
+                        <small class="text-muted">Con equipo vs. Pendientes</small>
+                    </div>
+                    <div class="card-body d-flex justify-content-center align-items-center">
+                        <DoughnutChart @ref="doughnutChart" Width="320" />
+                        
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gráfica de Barras: Estado del Inventario -->
+            <div class="col-10 col-lg-7">
+                <div class="card border-0 shadow-sm h-50">
+                    <div class="card-header bg-transparent border-0 pt-3 pb-0">
+                        <h6 class="fw-bold mb-0">Distribución del Inventario</h6>
+                        <small class="text-muted">Cantidad de dispositivos por estado</small>
+                    </div>
+                    <div class="card-body">
+                        <BarChart @ref="barChart"/>
+                        
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    
+}
